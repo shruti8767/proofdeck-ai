@@ -1,0 +1,25 @@
+Renewable energy outlook
+
+Report scope
+This fictional sample report covers the Northbank Energy Cooperative in calendar year 2025. The cooperative supplied 500 GWh of electricity to its members in 2025.
+
+Generation mix
+Wind supplied 46% of total electricity in 2025. Solar supplied 23% of total electricity in 2025. Hydropower supplied 13% of total electricity in 2025. Gas supplied the remaining 18% of total electricity in 2025.
+
+Wind production
+Northbank wind farms delivered 230 GWh in 2025, up from 210 GWh in 2024. Both wind sites completed their planned maintenance in September 2025.
+
+Solar production
+Northbank solar sites delivered 115 GWh in 2025. The East Meadow array supplied 35 GWh of that solar output during 2025.
+
+Hydropower
+Northbank hydroelectric stations delivered 65 GWh in 2025. The cooperative retained both of its existing hydroelectric stations throughout 2025.
+
+Grid storage
+Northbank commissioned a 24 MWh battery in June 2025. Operators used the battery to shift midday solar output into evening hours.
+
+Member participation
+The cooperative enrolled 360 households in its demand response program in 2025. Enrolled households participated in eight demand response events during 2025.
+
+Next reporting period
+The 2026 operating plan schedules an inspection of the East Meadow array for April 2026. The plan assigns two engineers to review the first year of battery operations in June 2026.
