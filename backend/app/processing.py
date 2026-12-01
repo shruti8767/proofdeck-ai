@@ -7,6 +7,7 @@ from pathlib import PurePath
 
 import fitz
 from docx import Document as WordDocument
+from .passages import sentences
 
 MAX_FILE = 8 * 1024 * 1024
 MAX_TEXT = 600_000
@@ -43,13 +44,13 @@ def normalized(text):
 
 def chunks(text, limit=1600):
     chunk = ""
-    for token in text.split():
-        if len(token) > limit:
+    for sentence in sentences(text):
+        if any(len(token) > limit for token in sentence.split()):
             raise InvalidDocument("A text token exceeds the supported segment length.")
-        if len(chunk) + len(token) + 1 > limit:
+        if chunk and len(chunk) + len(sentence) + 1 > limit:
             yield chunk
             chunk = ""
-        chunk = (chunk + " " + token).strip()
+        chunk = (chunk + " " + sentence).strip()
     if chunk:
         yield chunk
 

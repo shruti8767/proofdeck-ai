@@ -4,6 +4,9 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
+from .geography import heading_locations, locations, statement_without_place
+from .numbers import chart_text
+from .passages import NEGATION, QUALIFIER, sentences, source_sentences
 
 NUM = re.compile(r"(?<![\w.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
 YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
@@ -13,10 +16,7 @@ DATES = re.compile(
     re.I,
 )
 STOP = set("a an the of to in on at for and is was by with as that from".split())
-
-
-def sentences(text):
-    return [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", text) if s.strip()]
+RELATED_PASSAGE = "Related wording lookup"
 
 
 def canonical(text):
@@ -51,25 +51,84 @@ class EvidenceIndex:
         self.exact = defaultdict(list)
         self.tokens = defaultdict(set)
         self.frames = defaultdict(list)
-        for seg in segments:
-            for quote in sentences(seg.text):
-                key = canonical(quote)
-                i = len(self.entries)
-                terms = words(quote)
-                self.entries.append((seg.id, quote, terms))
-                self.exact[key].append(i)
-                self.frames[frame_key(key)].append(i)
-                for term in terms:
-                    self.tokens[term].add(i)
+        self.scopes = []
+        self.section_scopes = []
+        section_locations = {}
+        self.qualified = defaultdict(list)
+        self.local_statements = defaultdict(list)
+        for seg, quote in source_sentences(segments):
+            key = canonical(quote)
+            i = len(self.entries)
+            terms = words(quote)
+            self.entries.append((seg.id, quote, terms))
+            section = getattr(seg, "section", "")
+            if section not in section_locations:
+                section_locations[section] = heading_locations(section)
+            self.section_scopes.append(section_locations[section])
+            self.scopes.append(section_locations[section] | locations(quote))
+            self.exact[key].append(i)
+            self.frames[frame_key(key)].append(i)
+            if self.scopes[i]:
+                self.local_statements[statement_without_place(key)].append(i)
+            for term in terms:
+                self.tokens[term].add(i)
+            qualifier = QUALIFIER.search(quote)
+            if qualifier:
+                lead = canonical(quote[: qualifier.start()].rstrip(" ,;:."))
+                if lead:
+                    self.qualified[lead].append(i)
+                elif "," in quote:
+                    self.qualified[
+                        canonical(quote.split(",", 1)[1].strip()).casefold()
+                    ].append(i)
+            if NEGATION.search(quote):
+                self.qualified[canonical(NEGATION.sub("", quote))].append(i)
 
-    def result(self, i, status, why):
+    def result(self, i, status, why, method="Deterministic passage comparison"):
         sid, quote, _ = self.entries[i]
-        return Finding(status, why, sid, quote)
+        return Finding(status, why, sid, quote, method)
 
-    def check(self, claim):
+    def check(self, claim, context=""):
         key = canonical(claim)
-        matches = self.exact.get(key, [])
-        frame = self.frames.get(frame_key(key), [])
+        context_scope = heading_locations(context)
+        scope = locations(claim) | context_scope
+
+        def compatible(i):
+            # A place mentioned inside the quote cannot override attribution
+            # by a different source heading (e.g. a comparison of two regions).
+            return self.scopes[i] == scope and self.section_scopes[i].issubset(
+                context_scope or scope
+            )
+
+        all_frames = self.frames.get(frame_key(key), [])
+        matches = [i for i in self.exact.get(key, []) if compatible(i)]
+        frame = [i for i in all_frames if compatible(i)]
+        omissions = self.qualified.get(key, []) or self.qualified.get(
+            key.casefold(), []
+        )
+        if omissions:
+            # A qualification can introduce the very place missing from the
+            # draft. An unqualified duplicate must not hide that exception.
+            candidate = next(
+                (
+                    i
+                    for i in omissions
+                    if self.section_scopes[i].issubset(context_scope or scope)
+                ),
+                None,
+            )
+            if candidate is not None or not frame:
+                return self.result(
+                    candidate if candidate is not None else omissions[0],
+                    "Needs Review",
+                    "The source includes a condition, exception or negation absent from the claim.",
+                )
+        if all_frames and not frame:
+            return self.result(
+                all_frames[0],
+                "Needs Review",
+                "The geographic or named scope of the source does not establish the claim in this slide's context.",
+            )
         numbers = quantities(key)
         equivalent = [
             i
@@ -108,6 +167,22 @@ class EvidenceIndex:
                 "Supported",
                 "Wording, units, period and numerical values match after normalizing number formatting.",
             )
+        if len(scope) == 1:
+            base = statement_without_place(key)
+            local = [i for i in self.local_statements.get(base, []) if compatible(i)]
+            if local and not omissions:
+                # Reuse all number/qualification checks for the underlying
+                # source sentence instead of bypassing them for a paraphrase.
+                quote = self.entries[local[0]][1]
+                if key != canonical(quote) and base == canonical(quote):
+                    verdict = self.check(quote, context + " " + claim)
+                    if verdict.status == "Supported":
+                        return self.result(
+                            local[0],
+                            "Supported",
+                            "The statement and its named geographic scope match the source passage and section.",
+                        )
+                    return verdict
         terms = words(claim)
         candidates = set().union(*(self.tokens.get(t, set()) for t in terms))
         if candidates:
@@ -120,8 +195,10 @@ class EvidenceIndex:
             if similarity(best) >= 0.32:
                 quote = self.entries[best][1]
                 clauses = re.split(r";\s*|\s+and\s+", claim, flags=re.I)
-                if len(clauses) > 1 and any(
-                    canonical(c) == canonical(quote) for c in clauses
+                if (
+                    compatible(best)
+                    and len(clauses) > 1
+                    and any(canonical(c) == canonical(quote) for c in clauses)
                 ):
                     return self.result(
                         best,
@@ -132,6 +209,7 @@ class EvidenceIndex:
                     best,
                     "Needs Review",
                     "Related wording was found. Compare the subject, scope, dates, units and direction against the passage.",
+                    RELATED_PASSAGE,
                 )
         return Finding(
             "Unsupported",
@@ -145,9 +223,9 @@ def chart_claims(chart, subtitle):
             "Share of total electricity in "
         ):
             period = subtitle.removeprefix("Share of total electricity in ")
-            yield f"{label} supplied {value:g}% of total electricity in {period}."
+            yield f"{label} supplied {chart_text(value)}% of total electricity in {period}."
         else:
-            yield f"{label}: {value:g} {chart['unit']} ({subtitle or 'chart'})."
+            yield f"{label}: {chart_text(value)} {chart['unit']} ({subtitle or 'chart'})."
 
 
 def slide_claims(data, structural):

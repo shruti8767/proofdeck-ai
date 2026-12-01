@@ -1,7 +1,15 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
+from .numbers import chart_decimal
 
 Theme = Literal["Professional", "Modern Dark", "Minimal Light"]
 Layout = Literal[
@@ -35,6 +43,11 @@ class Chart(Schema):
     )
     values: list[float] = Field(min_length=1, max_length=6)
     unit: str = Field(max_length=24)
+
+    @field_validator("values")
+    @classmethod
+    def canonical_values(cls, values):
+        return [float(chart_decimal(value)) for value in values]
 
     @model_validator(mode="after")
     def check_lengths(self):

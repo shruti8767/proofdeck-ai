@@ -15,6 +15,8 @@ from pptx.enum.text import MSO_AUTO_SIZE, PP_ALIGN
 from pptx.oxml.xmlchemy import OxmlElement
 from pptx.util import Inches, Pt
 
+from .numbers import chart_decimal
+
 
 @dataclass(frozen=True)
 class Palette:
@@ -180,7 +182,8 @@ def _chart(slide, chart, p, x, width):
     data = CategoryChartData()
     data.categories = [_literal_label(label) for label in labels]
     data.add_series(
-        _literal_label(chart.get("unit") or "Value"), [float(v) for v in values]
+        _literal_label(chart.get("unit") or "Value"),
+        [float(chart_decimal(v)) for v in values],
     )
     graphic = slide.shapes.add_chart(
         XL_CHART_TYPE.BAR_CLUSTERED, *map(Inches, (x, 2.45, width, 3.95)), data

@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from io import BytesIO
 
 import pytest
@@ -140,3 +141,75 @@ def test_upload_and_request_limits(client):
         client.post("/api/presentations/generate-outline", json={}).status_code == 422
     )
     assert client.post("/api/session", headers={"X-ProofDeck": ""}).status_code == 403
+
+
+def test_slide_scope_cache_and_legacy_evidence_refresh(client):
+    from sqlalchemy import update
+    from backend.app.database import Presentation, VerificationResult
+
+    fact = "Production reached 46 GWh in 2025."
+    source = f"North region\n{fact}\n\nSouth region\nProduction is monitored monthly."
+    doc = client.post(
+        "/api/documents/upload", files={"file": ("regions.txt", source.encode())}
+    ).json()
+    config = dict(document_id=doc["id"], title="Annual review", slide_count=8)
+    outline = client.post("/api/presentations/generate-outline", json=config).json()[
+        "outline"
+    ]
+    deck = client.post(
+        "/api/presentations/generate", json={**config, "outline": outline}
+    ).json()
+    path = "/api/presentations/" + deck["id"]
+    edits = [
+        {"title": scope, "layout": "bullets", "content": [fact]}
+        for scope in ["North region", "South region"]
+    ]
+    response = client.put(
+        path,
+        json={
+            "revision": 1,
+            "title": "Annual review",
+            "theme": "Professional",
+            "slides": edits,
+        },
+    )
+    assert response.status_code == 200
+    north_id = next(
+        s["id"]
+        for s in client.get("/api/documents/" + doc["id"]).json()["segments"]
+        if s["section"] == "North region"
+    )
+
+    def check(rows):
+        assert [
+            (e["slide_number"], e["status"], e["segment_id"])
+            for e in rows
+            if e["claim"] == fact
+        ] == [(1, "Supported", north_id), (2, "Needs Review", north_id)]
+
+    check(response.json()["verification"])
+    # Simulate evidence already stored by 0001, before the new engine existed.
+    with contextmanager(app.dependency_overrides[session_db])() as db:
+        db.execute(update(Presentation).values(verification_version=0))
+        db.execute(update(VerificationResult).values(status="Supported"))
+        db.commit()
+    check(client.get(path + "/verification").json())
+    reopened = client.get(path).json()
+    check(reopened["verification"])
+    assert reopened["slides"][1]["source_references"] == []
+    file = client.post(path + "/export?revision=2")
+    ppt = PowerPoint(BytesIO(file.content))
+    assert "Needs Review" in ppt.slides[1].notes_slide.notes_text_frame.text
+    # A generic slide in a region-specific presentation inherits the deck scope.
+    updated = client.put(
+        path,
+        json={
+            "revision": 2,
+            "title": "South region",
+            "theme": "Professional",
+            "slides": [{"title": "Summary", "layout": "bullets", "content": [fact]}],
+        },
+    )
+    assert updated.status_code == 200
+    item = next(e for e in updated.json()["verification"] if e["claim"] == fact)
+    assert (item["status"], item["segment_id"]) == ("Needs Review", north_id)

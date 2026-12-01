@@ -1,5 +1,19 @@
 # Codex build evidence
 
+## Critical bug sprint acceptance · 1 December 2026
+
+| Check | Command or inspection | Final result |
+|---|---|---|
+| All Python tests | `docker compose -p proofdeck-sprint-qa --profile test run --build --rm --no-deps tests python -m pytest backend/tests -q --tb=short` | 58 passed in 5.62 s, one Starlette HTTPX test-client deprecation warning. |
+| Frontend static checks | From `frontend/`, `npm.cmd run lint` and `npm.cmd run typecheck` | Both exited 0. |
+| Production compilation | From `frontend/`, `npm.cmd run build` | Next.js 15.5.29 compiled and generated all eight static pages. |
+| Browser workflows | From `frontend/`, `npm.cmd run e2e` with `PLAYWRIGHT_CHANNEL=chrome` and `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3185` | 5 passed in 12.8 s on the production frontend with a disposable PostgreSQL 16 backend. |
+| Database migration | `python -m alembic upgrade 0001`, `python -m alembic upgrade head`, `python -m alembic current`, `python -m alembic check` | Both SQLite and PostgreSQL reached `0002 (head)` and reported `No new upgrade operations detected.` |
+
+The verifier regressions in `backend/tests/test_verification_regressions.py` exercise identical wording across regions, unestablished scope, exceptions and negations, legacy chunk reconstruction, and conflicting numerical values. The chart test compared the claim decimals with both the reopened PowerPoint native series and worksheet cells in its embedded workbook. The four values were `46.00004`, `0.3`, `12.3456789012346`, and `0`. The API regression in `backend/tests/test_workflow.py` also inspected the speaker notes after refreshing previously stored verdicts.
+
+In Chrome, `frontend/tests/verification.spec.ts` uploaded the regional source, changed the slide attribution and checked the original citation and full exception under **Needs Review**. The two tests in `frontend/tests/unsaved.spec.ts` exercised Documents, Dashboard, browser Back, validation failure, explicit discard, save and reload. The original sample/export and mobile-upload workflows passed in the same run. QA used isolated local services and synthetic documents.
+
 ## Inspection and planning
 The workspace started empty without Git history. Codex inspected the attached specification, initialized main and committed the plan and contributor guide in 8cc3b5b.
 

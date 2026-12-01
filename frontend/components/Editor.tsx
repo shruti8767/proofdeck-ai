@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -46,6 +46,9 @@ export default function Editor({ id }: { id: string }) {
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   const [source, setSource] = useState<Doc | null>(null);
+  const [destination, setDestination] = useState("");
+  const leaveDialog = useRef<HTMLDialogElement>(null);
+  const leaving = useRef(false);
   const path = "presentations/" + id;
   useEffect(() => {
     api<Deck>(path)
@@ -53,15 +56,64 @@ export default function Editor({ id }: { id: string }) {
       .catch((e) => setError(message(e)));
   }, [path]);
   useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => {
+    // All entries into the editor are document loads. Keep exits document
+    // loads too so native history traversal and refresh use the same guard.
+    const follow = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      const link =
+        event.target instanceof Element
+          ? event.target.closest("a[href]")
+          : null;
+      if (
+        !(link instanceof HTMLAnchorElement) ||
+        link.hasAttribute("download") ||
+        (link.target && link.target !== "_self")
+      )
+        return;
+      const url = new URL(link.href);
+      if (
+        url.origin !== location.origin ||
+        url.pathname.startsWith("/api/") ||
+        (url.pathname === location.pathname && url.search === location.search)
+      )
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (busy) return;
       if (dirty) {
+        setError("");
+        setDestination(url.href);
+        leaveDialog.current?.showModal();
+      } else {
+        window.location.assign(url.href);
+      }
+    };
+    const restore = (e: PageTransitionEvent) => {
+      if (e.persisted && leaving.current) window.location.reload();
+    };
+    const warn = (e: BeforeUnloadEvent) => {
+      if (dirty && !leaving.current) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+    document.addEventListener("click", follow, true);
+    window.addEventListener("pageshow", restore);
+    if (dirty) window.addEventListener("beforeunload", warn);
+    return () => {
+      document.removeEventListener("click", follow, true);
+      window.removeEventListener("pageshow", restore);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [dirty, busy]);
   const save = useCallback(async () => {
     if (!deck) throw new Error("Presentation is loading.");
     if (!dirty) return deck;
@@ -142,6 +194,50 @@ export default function Editor({ id }: { id: string }) {
   const slide = deck?.slides[at];
   return (
     <Shell>
+      <dialog
+        ref={leaveDialog}
+        aria-labelledby="leave-heading"
+        className="panel leave-dialog"
+        onCancel={(e) => {
+          if (busy) e.preventDefault();
+        }}
+        onClose={() => setDestination("")}
+      >
+        <h2 id="leave-heading">Leave with unsaved changes?</h2>
+        <p>Save your edits before leaving, or discard them.</p>
+        {error && destination && <Alert text={error} />}
+        <div className="actions">
+          <Button
+            variant="secondary"
+            disabled={!!busy}
+            onClick={() => leaveDialog.current?.close()}
+          >
+            Keep editing
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={!!busy}
+            onClick={() => {
+              leaving.current = true;
+              window.location.assign(destination);
+            }}
+          >
+            Discard and leave
+          </Button>
+          <Button
+            disabled={!!busy}
+            onClick={() =>
+              action("Saving…", async () => {
+                await save();
+                leaving.current = true;
+                window.location.assign(destination);
+              })
+            }
+          >
+            Save and leave
+          </Button>
+        </div>
+      </dialog>
       <Alert text={error} />
       {!deck || !slide ? (
         <p role="status">

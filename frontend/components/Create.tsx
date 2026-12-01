@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   Check,
   FileText,
@@ -30,8 +29,7 @@ export default function Create({
   sample?: string;
   documentId?: string;
 }) {
-  const router = useRouter(),
-    input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const [doc, setDoc] = useState<Doc | null>(null),
     [title, setTitle] = useState(""),
     [theme, setTheme] = useState<Theme>("Professional");
@@ -145,7 +143,8 @@ export default function Create({
           ...config,
           outline,
         });
-        router.push("/decks/" + deck.id);
+        // A document navigation lets browser Back/Forward honor beforeunload in the editor.
+        window.location.assign("/decks/" + deck.id);
       }
     } catch (e) {
       setError(message(e));

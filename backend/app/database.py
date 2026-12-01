@@ -75,6 +75,9 @@ class Presentation(Record, Base):
     purpose: Mapped[str] = mapped_column(String(100))
     engine: Mapped[str] = mapped_column(String(80))
     revision: Mapped[int] = mapped_column(Integer, default=1)
+    verification_version: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0"
+    )
 
 
 class Slide(Record, Base):

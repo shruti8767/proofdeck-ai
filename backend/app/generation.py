@@ -2,11 +2,13 @@ import json
 import logging
 import os
 import re
+from collections import defaultdict
 
 import httpx
 from pydantic import Field
 
-from .evidence import Finding, sentences
+from .evidence import Finding
+from .passages import sentences, source_sentences
 from .schemas import OutlineItem, Schema, SlideData
 
 LOG = logging.getLogger(__name__)
@@ -27,10 +29,6 @@ def sample_evenly(items, count):
     if count == 1:
         return [items[0]]
     return [items[round(i * (len(items) - 1) / (count - 1))] for i in range(count)]
-
-
-def brief(segment):
-    return [s for s in sentences(segment.text) if len(s) <= 300]
 
 
 def passage_title(seg):
@@ -103,10 +101,14 @@ class DemoProvider:
 
     def generate_slides(self, config, segments, outline):
         by_id = {s.id: s for s in segments}
+        sentences_by_segment = defaultdict(list)
+        for anchor, sentence in source_sentences(segments):
+            if len(sentence) <= 300:
+                sentences_by_segment[anchor.id].append(sentence)
         rows = []
         for item in outline:
             source = [by_id[str(i)] for i in item.segment_ids]
-            lines = [line for seg in source for line in brief(seg)]
+            lines = [line for seg in source for line in sentences_by_segment[seg.id]]
             slide = SlideData(title=item.title, layout=item.layout)
             if item.layout == "title":
                 slide.subtitle = f"{config.purpose} · {config.audience}"
@@ -123,7 +125,11 @@ class DemoProvider:
                     )
                 )[:6]
             elif item.layout == "conclusion":
-                slide.content = [brief(s)[0] for s in source if brief(s)][:3]
+                slide.content = [
+                    sentences_by_segment[s.id][0]
+                    for s in source
+                    if sentences_by_segment[s.id]
+                ][:3]
             else:
                 slide.content = lines[:3]
                 if not slide.content and source:
@@ -219,9 +225,13 @@ class OpenAIProvider(DemoProvider):
 
     def generate_slides(self, config, segments, outline):
         selected = {str(i) for o in outline for i in o.segment_ids}
-        data = [{"id": s.id, "text": s.text} for s in segments if s.id in selected]
+        data = [
+            {"id": s.id, "section": s.section, "text": s.text}
+            for s in segments
+            if s.id in selected
+        ]
         result = self.request(
-            "Follow the approved outline in order. Preserve exact source claims, units and dates. Include useful speaker notes.",
+            "Follow the approved outline in order. Preserve source scope, exceptions, conditions, negations, units and dates in every claim. Include useful speaker notes.",
             {
                 "config": config.model_dump(mode="json"),
                 "sources": data,

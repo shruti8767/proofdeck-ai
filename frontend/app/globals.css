@@ -3,6 +3,14 @@
 @tailwind components;
 @tailwind utilities;
 
+dialog.leave-dialog {
+  position: fixed;
+  margin: auto;
+  max-width: min(32rem, calc(100vw - 2rem));
+}
+.leave-dialog .actions { margin-top: 1rem; }
+.leave-dialog::backdrop { background: #1f213568; }
+
 :root {
   --ink: #1f2135;
   --muted: #646777;

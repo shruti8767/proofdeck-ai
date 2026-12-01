@@ -28,7 +28,7 @@ from .database import (
     now,
     session_db,
 )
-from .evidence import EvidenceIndex, slide_claims
+from .evidence import RELATED_PASSAGE, EvidenceIndex, slide_claims
 from .exporter import export_pptx
 from .generation import (
     LABELS,
@@ -39,7 +39,8 @@ from .generation import (
     provider,
 )
 from .processing import MAX_FILE, InvalidDocument, extract
-from .schemas import Config, DeckEdit, Generate, SingleEdit
+from .geography import heading_locations
+from .schemas import Chart, Config, DeckEdit, Generate, SingleEdit
 
 app = FastAPI(
     title="ProofDeck AI",
@@ -48,6 +49,7 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
 )
 COOKIE = "proofdeck_workspace"
+VERIFICATION_VERSION = 2
 SAMPLES = {
     "energy": "Renewable energy outlook",
     "business": "Business performance review",
@@ -346,25 +348,49 @@ def verify_deck(db, deck, semantic=False):
     reviews_left = 2 if semantic and isinstance(engine, OpenAIProvider) else 0
     cache = {}
     for slide in rows:
+        if chart := slide.data.get("chart"):
+            slide.data = {
+                **slide.data,
+                "chart": Chart.model_validate(chart).model_dump(),
+            }
+        context = slide.data["title"] + "\n" + slide.data.get("subtitle", "")
+        if not heading_locations(context) and heading_locations(deck.title):
+            context = deck.title
         for text in slide_claims(slide.data, structural):
-            if text not in cache:
-                result = index.check(text)
-                if reviews_left and result.status == "Needs Review":
+            key = (context, text)
+            if key not in cache:
+                result = index.check(text, context)
+                if reviews_left and result.method == RELATED_PASSAGE:
                     reviews_left -= 1
                     try:
                         result = engine.review(text, result)
                     except ValueError:
                         pass
-                cache[text] = result
-            result = cache[text]
+                cache[key] = result
+            result = cache[key]
             claim = Claim(slide_id=slide.id, text=text)
             db.add(claim)
             db.flush()
             db.add(VerificationResult(claim_id=claim.id, **vars(result)))
+    deck.verification_version = VERIFICATION_VERSION
     db.flush()
 
 
 def evidence_rows(db, deck):
+    if deck.verification_version < VERIFICATION_VERSION:
+        # The conditional write serializes concurrent first reads and edits.
+        won = db.execute(
+            update(Presentation)
+            .where(
+                Presentation.id == deck.id,
+                Presentation.verification_version < VERIFICATION_VERSION,
+            )
+            .values(verification_version=VERIFICATION_VERSION)
+        )
+        if won.rowcount:
+            verify_deck(db, deck)
+        db.commit()
+        db.refresh(deck)
     query = (
         select(
             Slide.id,

@@ -110,7 +110,7 @@ export default function Dashboard({
               <h2>Recent presentations</h2>
               {decks.length ? (
                 decks.map((d) => (
-                  <Link className="record" key={d.id} href={"/decks/" + d.id}>
+                  <a className="record" key={d.id} href={"/decks/" + d.id}>
                     <span className="item-icon">
                       <Presentation />
                     </span>
@@ -122,7 +122,7 @@ export default function Dashboard({
                       </small>
                     </div>
                     <span className="tag">Saved</span>
-                  </Link>
+                  </a>
                 ))
               ) : (
                 <div className="empty">
