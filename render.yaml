@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: proofdeck-api
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: proofdeck-data
+          property: connectionString
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: PORT
+        value: "8000"
+  - type: web
+    name: proofdeck-studio
+    runtime: docker
+    plan: free
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    envVars:
+      - key: API_BACKEND_HOSTPORT
+        fromService:
+          type: web
+          name: proofdeck-api
+          property: hostport
+databases:
+  - name: proofdeck-data
+    plan: free
