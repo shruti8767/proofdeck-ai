@@ -13,13 +13,34 @@ class ExportTests(TestCase):
             "title": "Renewable energy",
             "theme": "Professional",
             "slides": [
-                {"layout": "title", "title": "Renewable energy", "subtitle": "Annual summary", "content": []},
-                {"layout": "bullet_points", "title": "Generation", "content": ["Solar supplied 72 GWh."],
-                 "source_references": ["Energy report, page 4"], "notes": "Review the reporting period."},
-                {"layout": "comparison", "title": "Generation by source",
-                 "content": ["Wind supplied 94 GWh.", "Solar supplied 72 GWh."]},
-                {"layout": "chart", "title": "Output", "content": [],
-                 "chart": {"labels": ["Wind", "Solar"], "values": [94, 72], "unit": "GWh"}},
+                {
+                    "layout": "title",
+                    "title": "Renewable energy",
+                    "subtitle": "Annual summary",
+                    "content": [],
+                },
+                {
+                    "layout": "bullet_points",
+                    "title": "Generation",
+                    "content": ["Solar supplied 72 GWh."],
+                    "source_references": ["Energy report, page 4"],
+                    "notes": "Review the reporting period.",
+                },
+                {
+                    "layout": "comparison",
+                    "title": "Generation by source",
+                    "content": ["Wind supplied 94 GWh.", "Solar supplied 72 GWh."],
+                },
+                {
+                    "layout": "chart",
+                    "title": "Output",
+                    "content": [],
+                    "chart": {
+                        "labels": ["Wind", "Solar"],
+                        "values": [94, 72],
+                        "unit": "GWh",
+                    },
+                },
             ],
         }
 
@@ -27,8 +48,12 @@ class ExportTests(TestCase):
         payload = export_pptx(self.model())
         with ZipFile(BytesIO(payload)) as archive:
             self.assertIsNone(archive.testzip())
-            self.assertTrue(any(path.startswith("ppt/embeddings/") and path.endswith(".xlsx")
-                                for path in archive.namelist()))
+            self.assertTrue(
+                any(
+                    path.startswith("ppt/embeddings/") and path.endswith(".xlsx")
+                    for path in archive.namelist()
+                )
+            )
         deck = Presentation(BytesIO(payload))
         self.assertEqual(len(deck.slides), 4)
         self.assertAlmostEqual(deck.slide_width / deck.slide_height, 16 / 9, places=5)
@@ -37,9 +62,15 @@ class ExportTests(TestCase):
         text = [shape.text for shape in generation.shapes if shape.has_text_frame]
         self.assertIn("Solar supplied 72 GWh.", text)
         self.assertIn("Source · Energy report, page 4", text)
-        self.assertIn("Energy report, page 4", generation.notes_slide.notes_text_frame.text)
-        self.assertIn("Review the reporting period.", generation.notes_slide.notes_text_frame.text)
-        self.assertTrue(any(shape._element.xpath(".//a:buChar") for shape in generation.shapes))
+        self.assertIn(
+            "Energy report, page 4", generation.notes_slide.notes_text_frame.text
+        )
+        self.assertIn(
+            "Review the reporting period.", generation.notes_slide.notes_text_frame.text
+        )
+        self.assertTrue(
+            any(shape._element.xpath(".//a:buChar") for shape in generation.shapes)
+        )
         table = next(shape.table for shape in deck.slides[2].shapes if shape.has_table)
         self.assertEqual(table.cell(1, 1).text, "Solar supplied 72 GWh.")
         chart = next(shape.chart for shape in deck.slides[3].shapes if shape.has_chart)
@@ -62,14 +93,18 @@ class ExportTests(TestCase):
         slides = Presentation(BytesIO(export_pptx(model))).slides
         self.assertGreater(len(slides), 1)
         self.assertIn("continued", slides[-1].shapes.title.text)
-        bodies = [s.text for slide in slides for s in slide.shapes if s.name == "Content"]
+        bodies = [
+            s.text for slide in slides for s in slide.shapes if s.name == "Content"
+        ]
         self.assertIn("Observation 33.", "\n".join(bodies))
 
     def test_formula_like_labels_remain_literal_in_chart_workbook(self):
         model = self.model()
         model["slides"][-1]["chart"]["labels"][0] = "=1+1"
         with ZipFile(BytesIO(export_pptx(model))) as archive:
-            workbook = archive.read(next(path for path in archive.namelist() if path.endswith(".xlsx")))
+            workbook = archive.read(
+                next(path for path in archive.namelist() if path.endswith(".xlsx"))
+            )
         with ZipFile(BytesIO(workbook)) as embedded:
             self.assertNotIn(b"<f>", embedded.read("xl/worksheets/sheet1.xml"))
 

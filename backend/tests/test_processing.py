@@ -12,7 +12,10 @@ def test_pdf_pages():
     for text in ("First page evidence.", "Second page evidence."):
         doc.new_page().insert_text((50, 50), text)
     parts = extract("paper.pdf", doc.tobytes())
-    assert [(p.page, p.text) for p in parts] == [(1, "First page evidence."), (2, "Second page evidence.")]
+    assert [(p.page, p.text) for p in parts] == [
+        (1, "First page evidence."),
+        (2, "Second page evidence."),
+    ]
 
 
 def test_docx_sections_and_tables():
@@ -34,11 +37,29 @@ def test_text_coverage():
     assert " ".join(p.text for p in parts) == source.strip()
 
 
-@pytest.mark.parametrize("name,data", [
-    ("empty.txt", b""), ("spaces.txt", b"   "), ("bad.pdf", b"fake"),
-    ("bad.docx", b"PK"), ("run.exe", b"test"), ("../escape.txt", b"test"),
-    ("big.txt", b"x" * (MAX_FILE + 1)), ("binary.txt", b"x\x00y"),
-], ids=["empty", "spaces", "corrupt-pdf", "corrupt-docx", "extension", "path", "oversize", "binary"])
+@pytest.mark.parametrize(
+    "name,data",
+    [
+        ("empty.txt", b""),
+        ("spaces.txt", b"   "),
+        ("bad.pdf", b"fake"),
+        ("bad.docx", b"PK"),
+        ("run.exe", b"test"),
+        ("../escape.txt", b"test"),
+        ("big.txt", b"x" * (MAX_FILE + 1)),
+        ("binary.txt", b"x\x00y"),
+    ],
+    ids=[
+        "empty",
+        "spaces",
+        "corrupt-pdf",
+        "corrupt-docx",
+        "extension",
+        "path",
+        "oversize",
+        "binary",
+    ],
+)
 def test_invalid(name, data):
     with pytest.raises(InvalidDocument):
         extract(name, data)

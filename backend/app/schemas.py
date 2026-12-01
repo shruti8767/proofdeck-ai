@@ -4,9 +4,25 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 Theme = Literal["Professional", "Modern Dark", "Minimal Light"]
-Layout = Literal["title", "agenda", "introduction", "section", "bullets", "statistics", "chart", "comparison", "process", "conclusion", "references"]
-Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
-Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+Layout = Literal[
+    "title",
+    "agenda",
+    "introduction",
+    "section",
+    "bullets",
+    "statistics",
+    "chart",
+    "comparison",
+    "process",
+    "conclusion",
+    "references",
+]
+Title = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)
+]
+Line = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)
+]
 
 
 class Schema(BaseModel):
@@ -14,7 +30,9 @@ class Schema(BaseModel):
 
 
 class Chart(Schema):
-    labels: list[Annotated[str, StringConstraints(min_length=1, max_length=50)]] = Field(min_length=1, max_length=6)
+    labels: list[Annotated[str, StringConstraints(min_length=1, max_length=50)]] = (
+        Field(min_length=1, max_length=6)
+    )
     values: list[float] = Field(min_length=1, max_length=6)
     unit: str = Field(max_length=24)
 

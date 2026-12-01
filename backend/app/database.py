@@ -3,7 +3,17 @@ import os
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, LargeBinary, String, Text, create_engine, event
+from sqlalchemy import (
+    JSON,
+    DateTime,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    create_engine,
+    event,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 
@@ -22,7 +32,9 @@ class Base(DeclarativeBase):
 class Record:
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now, onupdate=now
+    )
 
 
 def fk(target):
@@ -98,9 +110,14 @@ class ExportJob(Record, Base):
 url = os.getenv("DATABASE_URL", "sqlite:///./proofdeck.sqlite3")
 for prefix in ("postgres://", "postgresql://"):
     if url.startswith(prefix):
-        url = "postgresql+psycopg://" + url[len(prefix):]
-engine = create_engine(url, pool_pre_ping=True, connect_args={"check_same_thread": False} if url.startswith("sqlite") else {})
+        url = "postgresql+psycopg://" + url[len(prefix) :]
+engine = create_engine(
+    url,
+    pool_pre_ping=True,
+    connect_args={"check_same_thread": False} if url.startswith("sqlite") else {},
+)
 if url.startswith("sqlite"):
+
     @event.listens_for(engine, "connect")
     def sqlite_settings(connection, _):
         connection.execute("PRAGMA foreign_keys=ON")

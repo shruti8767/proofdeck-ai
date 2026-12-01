@@ -28,9 +28,15 @@ class Palette:
 
 
 PALETTES = {
-    "professional": Palette("FAFAFD", "192237", "536276", "6348CE", "DCDCEA", "23234A", "FFFFFF"),
-    "modern dark": Palette("151C2D", "F4F5FC", "B8C2D7", "A899FF", "43506D", "201A3B", "FAF8FF"),
-    "minimal light": Palette("FFFFFF", "202B30", "536266", "21685C", "DAE4DF", "E5F2EB", "19382F"),
+    "professional": Palette(
+        "FAFAFD", "192237", "536276", "6348CE", "DCDCEA", "23234A", "FFFFFF"
+    ),
+    "modern dark": Palette(
+        "151C2D", "F4F5FC", "B8C2D7", "A899FF", "43506D", "201A3B", "FAF8FF"
+    ),
+    "minimal light": Palette(
+        "FFFFFF", "202B30", "536266", "21685C", "DAE4DF", "E5F2EB", "19382F"
+    ),
 }
 PAGE_WIDTH, PAGE_HEIGHT = 13 + 1 / 3, 7.5
 LEFT, WIDTH = 0.78, PAGE_WIDTH - 1.56
@@ -42,7 +48,9 @@ def _color(value):
 
 def _clean(value):
     # Uploaded text and JSON edits may contain characters XML 1.0 cannot store.
-    return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", " ", str(value or ""))
+    return re.sub(
+        r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", " ", str(value or "")
+    )
 
 
 def _paint(fill, value):
@@ -75,7 +83,9 @@ def _box(slide, name, text, x, y, w, h, size, color, bold=False):
 
 
 def _rule(slide, y, color, width=WIDTH, height=0.014):
-    rule = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, *map(Inches, (LEFT, y, width, height)))
+    rule = slide.shapes.add_shape(
+        MSO_SHAPE.RECTANGLE, *map(Inches, (LEFT, y, width, height))
+    )
     _paint(rule.fill, color)
     rule.line.fill.background()
 
@@ -87,7 +97,7 @@ def _pages(items, column_chars, budget):
     for index, text in enumerate(items, 1):
         lines = textwrap.wrap(_clean(text), width=column_chars)
         for offset in range(0, len(lines), budget - 1):
-            chunk = lines[offset:offset + budget - 1]
+            chunk = lines[offset : offset + budget - 1]
             cost = len(chunk) + 1
             if pages[-1] and used + cost > budget:
                 pages.append([])
@@ -107,7 +117,14 @@ def _list(slide, items, layout, p, x, y, w, h):
         _style(para, 21, p.foreground)
         para.space_after = Pt(12)
         para.line_spacing = 1.13
-        if layout in {"agenda", "process", "references", "bullet points", "bullets", "bullet"}:
+        if layout in {
+            "agenda",
+            "process",
+            "references",
+            "bullet points",
+            "bullets",
+            "bullet",
+        }:
             props = para._p.get_or_add_pPr()
             props.set("marL", str(Inches(0.44)))
             props.set("indent", str(-Inches(0.39)))
@@ -145,25 +162,35 @@ def _literal_label(value):
     # XlsxWriter interprets formulas and links in strings by default. Keep text
     # from an uploaded report inert inside the embedded chart workbook.
     value = _clean(value)
-    if re.match(r"\s*(?:[=+@-]|\{=|(?:https?|ftp|mailto|internal|external):)", value, re.I):
+    if re.match(
+        r"\s*(?:[=+@-]|\{=|(?:https?|ftp|mailto|internal|external):)", value, re.I
+    ):
         return "'" + value
     return value
 
 
 def _chart(slide, chart, p, x, width):
     labels, values = chart["labels"], chart["values"]
-    if not labels or len(labels) != len(values) or not all(math.isfinite(float(v)) for v in values):
+    if (
+        not labels
+        or len(labels) != len(values)
+        or not all(math.isfinite(float(v)) for v in values)
+    ):
         raise ValueError("A chart needs matching labels and finite numerical values.")
     data = CategoryChartData()
     data.categories = [_literal_label(label) for label in labels]
-    data.add_series(_literal_label(chart.get("unit") or "Value"), [float(v) for v in values])
+    data.add_series(
+        _literal_label(chart.get("unit") or "Value"), [float(v) for v in values]
+    )
     graphic = slide.shapes.add_chart(
         XL_CHART_TYPE.BAR_CLUSTERED, *map(Inches, (x, 2.45, width, 3.95)), data
     ).chart
     # Chart-area fill is only exposed through DrawingML in python-pptx.
     properties = OxmlElement("c:spPr")
     properties.append(OxmlElement("a:noFill"))
-    graphic._chartSpace.insert_element_before(properties, "c:txPr", "c:externalData", "c:printSettings", "c:extLst")
+    graphic._chartSpace.insert_element_before(
+        properties, "c:txPr", "c:externalData", "c:printSettings", "c:extLst"
+    )
     graphic.has_title = bool(chart.get("unit"))
     if graphic.has_title:
         title = graphic.chart_title.text_frame
@@ -182,14 +209,22 @@ def _chart(slide, chart, p, x, width):
 
 
 def _footer(slide, model, number, ink, line):
-    refs = list(dict.fromkeys(_clean(ref) for ref in model.get("source_references", []) if ref))
+    refs = list(
+        dict.fromkeys(_clean(ref) for ref in model.get("source_references", []) if ref)
+    )
     footer = "ProofDeck AI"
     if refs:
         evidence = " · ".join(refs)
-        footer = f"Source · {evidence}" if len(evidence) < 110 else "Source references in speaker notes"
+        footer = (
+            f"Source · {evidence}"
+            if len(evidence) < 110
+            else "Source references in speaker notes"
+        )
     _rule(slide, 6.75, line)
     _box(slide, "Source reference", footer, LEFT, 6.89, WIDTH - 0.8, 0.32, 11, ink)
-    index = _box(slide, "Slide number", str(number), PAGE_WIDTH - 1.42, 6.89, 0.64, 0.32, 11, ink)
+    index = _box(
+        slide, "Slide number", str(number), PAGE_WIDTH - 1.42, 6.89, 0.64, 0.32, 11, ink
+    )
     index.paragraphs[0].alignment = PP_ALIGN.RIGHT
     notes = [_clean(model.get("notes"))]
     if refs:
@@ -201,18 +236,34 @@ def export_pptx(deck: dict) -> bytes:
     """Render to memory and independently reopen the package before delivery."""
     prs = Presentation()
     prs.slide_width, prs.slide_height = Inches(PAGE_WIDTH), Inches(PAGE_HEIGHT)
-    prs.core_properties.title = _clean(deck.get("title", deck.get("presentation_title", "Presentation")))[:255]
+    prs.core_properties.title = _clean(
+        deck.get("title", deck.get("presentation_title", "Presentation"))
+    )[:255]
     prs.core_properties.author = "ProofDeck AI"
-    theme = _clean(deck.get("theme", "professional")).lower().replace("_", " ").replace("-", " ")
+    theme = (
+        _clean(deck.get("theme", "professional"))
+        .lower()
+        .replace("_", " ")
+        .replace("-", " ")
+    )
     p = PALETTES[theme]
     for model in deck["slides"]:
-        layout = _clean(model.get("layout", "bullets")).lower().replace("_", " ").replace("-", " ")
+        layout = (
+            _clean(model.get("layout", "bullets"))
+            .lower()
+            .replace("_", " ")
+            .replace("-", " ")
+        )
         chart = model.get("chart")
         items = model.get("content", [])
         pages = _pages(items, 38 if chart else 78, 11 if chart else 15)
         for part, entries in enumerate(pages):
             slide = prs.slides.add_slide(prs.slide_layouts[5])
-            cover = layout in {"title", "section", "divider", "section divider"} and not entries and not chart
+            cover = (
+                layout in {"title", "section", "divider", "section divider"}
+                and not entries
+                and not chart
+            )
             ink = p.cover_text if cover else p.foreground
             _paint(slide.background.fill, p.cover if cover else p.background)
             _rule(slide, 0.65, p.accent, 0.76, 0.065)
@@ -222,21 +273,44 @@ def export_pptx(deck: dict) -> bytes:
             heading = _clean(model["title"]) + (" (continued)" if part else "")
             _frame(title, heading, 52 if cover else 34, ink, bold=True)
             if model.get("subtitle"):
-                _box(slide, "Subtitle", model["subtitle"], LEFT, 4.12 if cover else 1.96, WIDTH,
-                     1.36 if cover else 0.43, 24 if cover else 17, ink if cover else p.muted)
+                _box(
+                    slide,
+                    "Subtitle",
+                    model["subtitle"],
+                    LEFT,
+                    4.12 if cover else 1.96,
+                    WIDTH,
+                    1.36 if cover else 0.43,
+                    24 if cover else 17,
+                    ink if cover else p.muted,
+                )
             if entries and layout == "comparison" and not chart:
                 _comparison(slide, entries, p)
             elif entries:
                 _list(slide, entries, layout, p, LEFT, 2.5, 5 if chart else WIDTH, 3.93)
             if chart and not part:
-                _chart(slide, chart, p, LEFT + 5.45 if entries else LEFT, WIDTH - 5.45 if entries else WIDTH)
-            _footer(slide, model, len(prs.slides), ink if cover else p.muted, p.accent if cover else p.divider)
+                _chart(
+                    slide,
+                    chart,
+                    p,
+                    LEFT + 5.45 if entries else LEFT,
+                    WIDTH - 5.45 if entries else WIDTH,
+                )
+            _footer(
+                slide,
+                model,
+                len(prs.slides),
+                ink if cover else p.muted,
+                p.accent if cover else p.divider,
+            )
     if not len(prs.slides):
         raise ValueError("A presentation requires at least one slide.")
     output = BytesIO()
     prs.save(output)
     output.seek(0)
     reopened = Presentation(output)
-    if len(reopened.slides) != len(prs.slides) or any(slide.shapes.title is None for slide in reopened.slides):
+    if len(reopened.slides) != len(prs.slides) or any(
+        slide.shapes.title is None for slide in reopened.slides
+    ):
         raise ValueError("The generated PowerPoint could not be validated.")
     return output.getvalue()

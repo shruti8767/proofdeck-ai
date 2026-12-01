@@ -13,8 +13,13 @@ from backend.app.main import app, rate
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    engine = create_engine("sqlite:///" + (tmp_path / "test.db").as_posix(), connect_args={"check_same_thread": False})
-    event.listen(engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
+    engine = create_engine(
+        "sqlite:///" + (tmp_path / "test.db").as_posix(),
+        connect_args={"check_same_thread": False},
+    )
+    event.listen(
+        engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON")
+    )
     Base.metadata.create_all(engine)
     sessions = sessionmaker(engine, expire_on_commit=False)
 
@@ -33,23 +38,39 @@ def client(tmp_path, monkeypatch):
 
 def make_deck(c, slug="energy", theme="Modern Dark", count=8):
     doc = c.post("/api/samples/" + slug).json()
-    config = dict(document_id=doc["id"], title=doc["title"], theme=theme, slide_count=count)
+    config = dict(
+        document_id=doc["id"], title=doc["title"], theme=theme, slide_count=count
+    )
     result = c.post("/api/presentations/generate-outline", json=config)
     assert result.is_success, result.text
     outline = result.json()["outline"]
     assert len(outline) == count
     outline[2]["title"] = "Opening findings"
-    response = c.post("/api/presentations/generate", json={**config, "outline": outline})
+    response = c.post(
+        "/api/presentations/generate", json={**config, "outline": outline}
+    )
     assert response.is_success, response.text
     return response.json()
 
 
-@pytest.mark.parametrize("slug,theme,count", [("energy", "Modern Dark", 8), ("business", "Professional", 10), ("technology", "Minimal Light", 12)])
+@pytest.mark.parametrize(
+    "slug,theme,count",
+    [
+        ("energy", "Modern Dark", 8),
+        ("business", "Professional", 10),
+        ("technology", "Minimal Light", 12),
+    ],
+)
 def test_generate_and_export(client, slug, theme, count):
     deck = make_deck(client, slug, theme, count)
     assert len(deck["slides"]) == count and deck["theme"] == theme
-    assert deck["engine"] == "Deterministic demo" and deck["slides"][2]["title"] == "Opening findings"
-    assert any(e["status"] == "Supported" and e["segment_id"] for e in deck["verification"])
+    assert (
+        deck["engine"] == "Deterministic demo"
+        and deck["slides"][2]["title"] == "Opening findings"
+    )
+    assert any(
+        e["status"] == "Supported" and e["segment_id"] for e in deck["verification"]
+    )
     path = "/api/presentations/" + deck["id"]
     result = client.post(path + "/export?revision=1")
     assert result.status_code == 200
@@ -63,9 +84,14 @@ def test_edit_reorder_isolation_and_stale_writes(client):
     deck = make_deck(client)
     url = "/api/presentations/" + deck["id"]
     selected = deck["slides"][3]
-    data = {k: selected[k] for k in ("title", "layout", "content", "subtitle", "notes", "chart")}
+    data = {
+        k: selected[k]
+        for k in ("title", "layout", "content", "subtitle", "notes", "chart")
+    }
     data["content"] = ["Wind supplied 99% of total electricity in 2025."]
-    edited = client.put(url + "/slides/" + selected["id"], json={"slide": data, "revision": 1}).json()
+    edited = client.put(
+        url + "/slides/" + selected["id"], json={"slide": data, "revision": 1}
+    ).json()
     assert any(e["status"] == "Conflicting" for e in edited["verification"])
     assert client.post(url + "/export?revision=1").status_code == 409
     rows = [{k: s[k] for k in (*data, "id")} for s in reversed(edited["slides"])]
@@ -74,19 +100,43 @@ def test_edit_reorder_isolation_and_stale_writes(client):
     assert client.put(url, json=payload).status_code == 409
     added = client.post(url + "/slides", json={"slide": data, "revision": 3}).json()
     assert len(added["slides"]) == 9
-    removed = client.delete(url + "/slides/" + added["slides"][-1]["id"] + "?revision=4").json()
+    removed = client.delete(
+        url + "/slides/" + added["slides"][-1]["id"] + "?revision=4"
+    ).json()
     assert len(removed["slides"]) == 8
     assert client.post(url + "/verify?revision=5").json()["revision"] == 6
     client.cookies.clear()
     client.post("/api/session")
     assert client.get(url).status_code == 404
-    assert client.get("/api/documents/" + deck["document_id"] + "/original").status_code == 404
+    assert (
+        client.get("/api/documents/" + deck["document_id"] + "/original").status_code
+        == 404
+    )
     assert client.get("/api/presentations").json() == []
 
 
 def test_upload_and_request_limits(client):
-    assert client.post("/api/documents/upload", files={"file": ("notes.txt", b"Operations\nSolar generation grew.")}).status_code == 201
-    assert client.post("/api/documents/upload", files={"file": ("notes.pdf", b"Not a PDF")}).status_code == 422
-    assert client.post("/api/documents/upload", files={"file": ("notes.txt", b"a" * (8*1024**2 + 1))}).status_code == 413
-    assert client.post("/api/presentations/generate-outline", json={}).status_code == 422
+    assert (
+        client.post(
+            "/api/documents/upload",
+            files={"file": ("notes.txt", b"Operations\nSolar generation grew.")},
+        ).status_code
+        == 201
+    )
+    assert (
+        client.post(
+            "/api/documents/upload", files={"file": ("notes.pdf", b"Not a PDF")}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/documents/upload",
+            files={"file": ("notes.txt", b"a" * (8 * 1024**2 + 1))},
+        ).status_code
+        == 413
+    )
+    assert (
+        client.post("/api/presentations/generate-outline", json={}).status_code == 422
+    )
     assert client.post("/api/session", headers={"X-ProofDeck": ""}).status_code == 403

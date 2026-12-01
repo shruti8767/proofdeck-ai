@@ -4,7 +4,7 @@ Report scope
 This fictional sample report covers the Northbank Energy Cooperative in calendar year 2025. The cooperative supplied 500 GWh of electricity to its members in 2025.
 
 Generation mix
-Wind supplied 46% of total electricity in 2025. Solar supplied 23% of total electricity in 2025. Hydropower supplied 13% of total electricity in 2025. Gas supplied the remaining 18% of total electricity in 2025.
+Wind supplied 46% of total electricity in 2025. Solar supplied 23% of total electricity in 2025. Hydropower supplied 13% of total electricity in 2025. Gas supplied 18% of total electricity in 2025.
 
 Wind production
 Northbank wind farms delivered 230 GWh in 2025, up from 210 GWh in 2024. Both wind sites completed their planned maintenance in September 2025.
