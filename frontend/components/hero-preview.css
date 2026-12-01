@@ -1,0 +1,174 @@
+.pd-hero-preview {
+  container-type: inline-size;
+  width: 100%;
+  margin: 0;
+}
+
+.pd-hero-studio {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 1.24;
+  border-radius: 4cqi;
+  background:
+    radial-gradient(ellipse at 92% 8%, #e9e3ff 0%, transparent 60%),
+    radial-gradient(ellipse at 2% 94%, #afa0e4 0%, transparent 63%), #d7cbf8;
+}
+
+.pd-hero-sheet,
+.pd-hero-cover {
+  position: absolute;
+  width: 76%;
+  aspect-ratio: 16/9;
+  border-radius: 0.85cqi;
+  transform-origin: center;
+}
+
+.pd-hero-sheet-back {
+  top: 15%;
+  left: 13%;
+  background: #f1edf9;
+  border: 1px solid #f8f5ff;
+  transform: rotate(5deg);
+  box-shadow: 0 1.7cqi 3cqi #51417b22;
+}
+
+.pd-hero-sheet-middle {
+  top: 16%;
+  left: 12%;
+  background: #fff;
+  transform: rotate(0.5deg);
+}
+
+.pd-hero-cover {
+  top: 18%;
+  left: 9%;
+  overflow: hidden;
+  color: #f5f4db;
+  background: linear-gradient(110deg, #173f34 0%, #265443 49%, #729684 100%);
+  transform: rotate(-4.5deg);
+  box-shadow: 0 2.2cqi 3.4cqi #44386b35;
+}
+
+.pd-hero-landscape {
+  position: absolute;
+  inset: 0 0 0 auto;
+  height: 100%;
+  width: 52%;
+  max-width: none;
+  mask-image: linear-gradient(to right, transparent, black 28%);
+}
+
+.pd-hero-cover-copy {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 3.5cqi 4.2cqi;
+  box-sizing: border-box;
+}
+
+.pd-hero-report-brand,
+.pd-hero-citation,
+.pd-hero-status {
+  display: inline-flex;
+  align-items: center;
+}
+
+.pd-hero-report-brand {
+  gap: 0.7cqi;
+  font:
+    600 1.65cqi/1.2 system-ui,
+    sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.pd-hero-report-brand svg {
+  width: 2.2cqi;
+  height: 2.2cqi;
+}
+
+.pd-hero-cover-title {
+  font:
+    500 6.4cqi/0.98 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: -0.065em;
+}
+
+.pd-hero-cover-year {
+  color: #d0dfc8;
+  font:
+    500 1.7cqi/1.2 system-ui,
+    sans-serif;
+}
+
+.pd-hero-proof {
+  position: absolute;
+  right: 5.5%;
+  bottom: 9%;
+  width: 64%;
+  padding: 2.55cqi 2.85cqi;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid #e7e5ec;
+  border-radius: 1.8cqi;
+  box-shadow:
+    0 2.9cqi 5.4cqi #48316f38,
+    0 0.4cqi 0.7cqi #493a7312;
+  font-family: inherit;
+  text-align: left;
+  transform: rotate(1deg);
+}
+
+.pd-hero-proof-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1cqi;
+}
+
+.pd-hero-proof-header strong {
+  color: #252038;
+  font-size: 2.35cqi;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+.pd-hero-status {
+  gap: 0.45cqi;
+  padding: 0.55cqi 1.05cqi;
+  border-radius: 99px;
+  background: #e0f4e7;
+  color: #22643d;
+  font-size: 1.65cqi;
+  font-weight: 650;
+}
+
+.pd-hero-status svg,
+.pd-hero-citation svg {
+  width: 2cqi;
+  height: 2cqi;
+}
+
+.pd-hero-proof blockquote {
+  padding: 0 0 0 1.55cqi;
+  margin: 1.9cqi 0 1.7cqi;
+  border-left: 0.45cqi solid #75ae88;
+  color: #363340;
+  font-size: 2.2cqi;
+  line-height: 1.45;
+}
+
+.pd-hero-proof mark {
+  color: #1e4532;
+  background: #dff2d9;
+}
+
+.pd-hero-citation {
+  gap: 0.65cqi;
+  color: #665f70;
+  font-size: 1.75cqi;
+}
