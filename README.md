@@ -26,7 +26,7 @@ Open [ProofDeck Studio](http://localhost:3000) on the default port. If .env sets
 
 The library also includes fictional business performance and edge computing reports. Private uploads use the same editor. For an image-only PDF, add a searchable text layer before upload.
 
-[Download the example PowerPoint](examples/renewable-energy-outlook.pptx) generated from the [renewable energy source report](sample_data/energy.txt).
+The prebuilt example illustrates the original deck layout. Generate the energy sample in the app to see the current verification results and agenda labels. [Example PowerPoint](examples/renewable-energy-outlook.pptx) · [Energy source report](sample_data/energy.txt)
 
 ## What ships
 
@@ -52,4 +52,8 @@ The verifier treats matching wording, units and reporting period conservatively.
 - [Implementation plan](IMPLEMENTATION_PLAN.md)
 - [Codex evidence](CODEX_EVIDENCE.md) and [changelog](CHANGELOG.md)
 
-The project currently targets local evaluation. Public repository and live deployment URLs will be available after the owner provisions them.
+## Competition handoff
+
+Judges can run the five-minute demo from a fresh checkout using the Docker commands above. A 12-slide deck labels its agenda or source list as a selection when it exceeds six entries. Claim-level citations remain available in Verification and exported notes. A conflicting concurrent save during export returns HTTP 409. Reload the saved deck and export its current revision.
+
+The owner can use the deployment checklist to configure the public HTTPS frontend, private Python API, persistent PostgreSQL database, migrations, health checks and recovery. The public URL is pending owner provisioning. [Deployment checklist](DEPLOYMENT.md) · [Release evidence](CODEX_EVIDENCE.md)

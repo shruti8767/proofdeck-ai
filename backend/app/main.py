@@ -2,7 +2,7 @@ import os
 import re
 import secrets
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, defaultdict, deque
 from pathlib import Path
 from threading import Lock
 from urllib.parse import quote
@@ -64,7 +64,8 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type", "X-ProofDeck"],
 )
-rate = defaultdict(deque)
+rate = OrderedDict()
+MAX_RATE_BUCKETS = 2048
 rate_lock = Lock()
 
 
@@ -123,20 +124,22 @@ async def guard(request: Request, call_next):
             else ("ip", peer)
         )
         with rate_lock:
-            bucket = rate[key]
+            while rate and next(iter(rate.values()))[-1] <= clock - 60:
+                rate.popitem(last=False)
+            bucket = rate.get(key)
+            if bucket is None:
+                bucket = deque()
             while bucket and bucket[0] <= clock - 60:
                 bucket.popleft()
-            if len(bucket) >= 60:
+            if len(bucket) >= 60 or (key not in rate and len(rate) >= MAX_RATE_BUCKETS):
                 return JSONResponse(
                     {"detail": "Too many requests. Try again in one minute."},
                     429,
                     headers={"Retry-After": "60"},
                 )
             bucket.append(clock)
-            if len(rate) > 2048:
-                for k in list(rate):
-                    if rate[k][-1] <= clock - 60:
-                        del rate[k]
+            rate[key] = bucket
+            rate.move_to_end(key)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -620,8 +623,14 @@ def verification(key: UUID, db: Session = db_dep, account=owner):
 @app.post("/api/presentations/{key}/export")
 def export(key: UUID, revision: int, db: Session = db_dep, account=owner):
     deck = owned(db, Presentation, key, account)
-    data = full_deck(db, deck)
     if deck.revision != revision:
+        raise HTTPException(409, "Reload the newest version before export.")
+    data = full_deck(db, deck)
+    # All edits and explicit reverifications increment revision in the same
+    # transaction as their slide/claim writes. Read the scalar from the DB
+    # after materializing every field, bypassing the session identity map.
+    current = db.scalar(select(Presentation.revision).where(Presentation.id == deck.id))
+    if current != revision or data["revision"] != revision:
         raise HTTPException(409, "Reload the newest version before export.")
     for s in data["slides"]:
         findings = [e for e in data["verification"] if e["slide_id"] == s["id"]]
@@ -639,7 +648,7 @@ def export(key: UUID, revision: int, db: Session = db_dep, account=owner):
     binary = export_pptx(data)
     db.add(ExportJob(presentation_id=deck.id, revision=revision, size=len(binary)))
     db.commit()
-    name = re.sub(r"[^\w .-]", "", deck.title).strip(" .") or "Presentation"
+    name = re.sub(r"[^\w .-]", "", data["title"]).strip(" .") or "Presentation"
     return Response(
         binary,
         media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",

@@ -5,3 +5,7 @@ playwright-report
 *.tsbuildinfo
 *.log
 .env*
+*.pem
+*.key
+*.dump
+*.backup

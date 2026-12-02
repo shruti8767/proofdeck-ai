@@ -206,6 +206,7 @@ export default function Create({
             <strong>Drop your document here or browse files</strong>
             <span>PDF, DOCX or UTF-8 TXT · up to 8 MB</span>
           </button>
+          <p>Private uploads use local generation by default. If the host enables OpenAI, document text is sent to OpenAI for processing.</p>
           <input
             ref={input}
             type="file"

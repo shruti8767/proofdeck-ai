@@ -1,5 +1,7 @@
 from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
+from threading import Event
 
 import pytest
 from fastapi.testclient import TestClient
@@ -116,6 +118,68 @@ def test_edit_reorder_isolation_and_stale_writes(client):
     assert client.get("/api/presentations").json() == []
 
 
+def test_export_overlapping_edit(client, monkeypatch):
+    from backend.app import main
+    from backend.app.database import ExportJob
+    from sqlalchemy import select
+
+    deck = make_deck(client)
+    path = "/api/presentations/" + deck["id"]
+    read_evidence, edit_finished = Event(), Event()
+    original = main.evidence_rows
+
+    def pause_once(db, presentation):
+        rows = original(db, presentation)
+        if not read_evidence.is_set():
+            read_evidence.set()
+            assert edit_finished.wait(15)
+        return rows
+
+    monkeypatch.setattr(main, "evidence_rows", pause_once)
+    slide = deck["slides"][0]
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        exporting = pool.submit(client.post, path + "/export?revision=1")
+        try:
+            assert read_evidence.wait(15)
+            edit = client.put(
+                path + "/slides/" + slide["id"],
+                json={
+                    "revision": 1,
+                    "slide": {
+                        "title": "Updated while exporting",
+                        "content": ["Revised finding."],
+                    },
+                },
+            )
+            assert edit.status_code == 200
+        finally:
+            edit_finished.set()
+        assert exporting.result(timeout=15).status_code == 409
+
+    db_session = app.dependency_overrides.get(session_db, session_db)
+    with contextmanager(db_session)() as db:
+        assert not db.scalar(
+            select(ExportJob.id).where(ExportJob.presentation_id == deck["id"])
+        )
+    response = client.post(path + "/export?revision=2")
+    assert response.status_code == 200
+    first_slide = PowerPoint(BytesIO(response.content)).slides[0]
+    assert first_slide.shapes.title.text == "Updated while exporting"
+    assert "Revised finding." in first_slide.notes_slide.notes_text_frame.text
+
+
+def test_long_structural_lists_are_labeled_on_slide_and_in_export(client):
+    deck = make_deck(client, count=12)
+    response = client.post("/api/presentations/" + deck["id"] + "/export?revision=1")
+    ppt = PowerPoint(BytesIO(response.content))
+    for index, label in [(1, "Selected topics"), (-1, "Selected source sections")]:
+        assert len(deck["slides"][index]["content"]) == 6
+        assert deck["slides"][index]["subtitle"] == label
+        assert any(
+            s.has_text_frame and s.text == label for s in ppt.slides[index].shapes
+        )
+
+
 def test_upload_and_request_limits(client):
     assert (
         client.post(
@@ -141,6 +205,18 @@ def test_upload_and_request_limits(client):
         client.post("/api/presentations/generate-outline", json={}).status_code == 422
     )
     assert client.post("/api/session", headers={"X-ProofDeck": ""}).status_code == 403
+
+
+def test_rate_limit_preserves_existing_buckets_at_capacity(client, monkeypatch):
+    from backend.app import main
+
+    monkeypatch.setattr(main, "MAX_RATE_BUCKETS", 1)
+    # The fixture already allocated a session-creation bucket.
+    result = client.post("/api/samples/energy")
+    assert result.status_code == 429
+    assert result.headers["retry-after"] == "60"
+    assert len(main.rate) == 1
+    assert client.post("/api/session").status_code == 200
 
 
 def test_slide_scope_cache_and_legacy_evidence_refresh(client):

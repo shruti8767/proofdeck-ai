@@ -8,6 +8,10 @@ __pycache__/
 *.pyc
 *.sqlite*
 *.db
+*.dump
+*.backup
+*.pem
+*.key
 node_modules/
 .next/
 *.tsbuildinfo

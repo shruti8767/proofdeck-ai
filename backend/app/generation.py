@@ -5,7 +5,7 @@ import re
 from collections import defaultdict
 
 import httpx
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from .evidence import Finding
 from .passages import sentences, source_sentences
@@ -20,6 +20,8 @@ LABELS = {
     "Introduction",
     "Untitled slide",
     "Overview",
+    "Selected topics",
+    "Selected source sections",
 }
 
 
@@ -113,17 +115,23 @@ class DemoProvider:
             if item.layout == "title":
                 slide.subtitle = f"{config.purpose} · {config.audience}"
             elif item.layout == "agenda":
-                slide.content = [
+                topics = [
                     o.title
                     for o in outline
                     if o.layout not in ("agenda", "references", "title")
-                ][:6]
+                ]
+                slide.content = topics[:6]
+                if len(topics) > 6:
+                    slide.subtitle = "Selected topics"
             elif item.layout == "references":
-                slide.content = list(
+                sections = list(
                     dict.fromkeys(
                         by_id[str(i)].section for o in outline for i in o.segment_ids
                     )
-                )[:6]
+                )
+                slide.content = sections[:6]
+                if len(sections) > 6:
+                    slide.subtitle = "Selected source sections"
             elif item.layout == "conclusion":
                 slide.content = [
                     sentences_by_segment[s.id][0]
@@ -172,6 +180,18 @@ class Review(Schema):
     explanation: str = Field(min_length=1, max_length=400)
 
 
+class CompletionMessage(BaseModel):
+    content: str
+
+
+class CompletionChoice(BaseModel):
+    message: CompletionMessage
+
+
+class Completion(BaseModel):
+    choices: list[CompletionChoice] = Field(min_length=1)
+
+
 class OpenAIProvider(DemoProvider):
     name = "OpenAI"
 
@@ -198,10 +218,9 @@ class OpenAIProvider(DemoProvider):
                     timeout=12,
                 )
                 r.raise_for_status()
-                return schema.model_validate_json(
-                    r.json()["choices"][0]["message"]["content"]
-                )
-            except (ValueError, KeyError, IndexError, httpx.HTTPError):
+                envelope = Completion.model_validate_json(r.content)
+                return schema.model_validate_json(envelope.choices[0].message.content)
+            except (ValueError, httpx.HTTPError):
                 if attempt:
                     raise ValueError("Provider response unavailable.")
 
@@ -239,7 +258,9 @@ class OpenAIProvider(DemoProvider):
             },
             SlidesResponse,
         )
-        if [s.title for s in result.slides] != [o.title for o in outline]:
+        if [(s.title, s.layout) for s in result.slides] != [
+            (o.title, o.layout) for o in outline
+        ]:
             raise ValueError("The generated deck diverged from the outline.")
         return result.slides
 

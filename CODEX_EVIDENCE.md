@@ -1,5 +1,20 @@
 # Codex build evidence
 
+## Competition release acceptance · 2 December 2026
+
+| Check | Recorded result |
+|---|---|
+| Full backend suite | `docker compose --env-file .local/competition-qa.env -p proofdeck-judging-qa --profile test run --build --rm --no-deps tests python -m pytest backend/tests -q --tb=short` completed with **73 passed in 6.19 s**, one Starlette test-client deprecation warning. The environment file was private, synthetic QA configuration. From a fresh checkout use the normal Compose settings in the deployment guide. |
+| Frontend | `npm.cmd run lint`, `npm.cmd run typecheck` and `npm.cmd run build` exited 0 under `frontend/`. The Next.js 15.5.29 standalone production image built successfully. |
+| Browser | `npm.cmd run e2e` with `PLAYWRIGHT_CHANNEL=chrome` and `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3186` passed **5 workflows in 18.4 s** against the final images and PostgreSQL 16. No provider key was configured. |
+| Edit/export interleaving | `test_export_overlapping_edit` paused the exporter after reading evidence and committed an edit on a separate request. Both the SQLite suite and a separate PostgreSQL run returned 409, recorded no job for the rejected export and reopened the revision-2 PPTX with the edited title and matching claim in the notes. |
+| Provider regression | Mocked malformed JSON, null/wrong container types, missing or empty choices, malformed messages/content, schema-invalid content and HTTP 429/503 all reached local fallback after two attempts. A valid completion retained the OpenAI engine label. |
+| Samples, cookies and restore | A live proxy import compared Energy, Business and Technology original bytes with the packaged files. A synthetic private TXT and a 12-slide energy deck with 22 claim results were included in the backup. `pg_dump -Fc` and `pg_restore --single-transaction --exit-on-error --no-owner --no-acl` restored an empty recovery database. The original session read identical deck and evidence data and all four SHA-256 hashes matched. A previous export record survived, a new native-chart PPTX reopened, and another session could not read the deck. Alembic reported no drift. |
+| Configuration | `docker compose config --quiet` passed, all three containers became healthy, and Alembic reported `0002 (head)`. Both final application UIDs were 10001. The Render Blueprint passed its official Draft 2020-12 JSON schema and service-reference checks. An extra local web container used only `API_BACKEND_HOSTPORT=api:8000` and `PORT=4011` and served a successful proxied health response. |
+| Dependencies and images | npm audit returned 0. PyPI reported no active advisories for 32 installed Python distributions checked in the build. Trivy scanned both local release image archives with high and critical severity enabled. Final API image ID begins `a7253c8f9fb4`. Final web image ID begins `40c3e18df95c`. Both had 0 critical findings and the same 13 residual high-severity Debian IDs. The package-level counts and IDs are in the engineering review. |
+
+All cloud-specific checks are pending owner provisioning. The local restore used a separate database in the same PostgreSQL instance. An off-host backup and a restore in the target hosting environment are still required for release sign-off. [Deployment checklist](DEPLOYMENT.md) · [Detailed review](ENGINEERING_REVIEW.md)
+
 ## Critical bug sprint acceptance · 1 December 2026
 
 | Check | Command or inspection | Final result |

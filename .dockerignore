@@ -5,3 +5,11 @@
 !sample_data/**
 !alembic.ini
 backend/**/__pycache__/
+**/.env
+**/.env.*
+**/*.sqlite*
+**/*.db
+**/*.dump
+**/*.backup
+**/*.pem
+**/*.key

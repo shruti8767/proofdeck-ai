@@ -1,11 +1,11 @@
 services:
-  - type: web
+  - type: pserv
     name: proofdeck-api
     runtime: docker
-    plan: starter
+    plan: 0.5c-512mb
+    autoDeployTrigger: "off"
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
-    healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL
         fromDatabase:
@@ -18,15 +18,19 @@ services:
   - type: web
     name: proofdeck-studio
     runtime: docker
-    plan: free
+    plan: 0.5c-512mb
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/health
     dockerfilePath: ./frontend/Dockerfile
     dockerContext: ./frontend
     envVars:
       - key: API_BACKEND_HOSTPORT
         fromService:
-          type: web
+          type: pserv
           name: proofdeck-api
           property: hostport
 databases:
   - name: proofdeck-data
-    plan: free
+    plan: 0.1c-256mb
+    postgresMajorVersion: "16"
+    ipAllowList: []
