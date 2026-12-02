@@ -29,8 +29,36 @@ services:
           type: pserv
           name: proofdeck-api
           property: hostport
+  - type: cron
+    name: proofdeck-daily-backup
+    runtime: docker
+    plan: 0.5c-512mb
+    schedule: "15 2 * * *"
+    autoDeployTrigger: "off"
+    dockerfilePath: ./ops/backup/Dockerfile
+    dockerContext: ./ops/backup
+    envVars:
+      - key: PGHOST
+        fromDatabase: {name: proofdeck-data, property: host}
+      - key: PGDATABASE
+        fromDatabase: {name: proofdeck-data, property: database}
+      - key: PGUSER
+        value: proofdeck_backup
+      - key: PGPASSWORD
+        sync: false
+      - key: BACKUP_BUCKET
+        sync: false
+      - key: BACKUP_BUCKET_OWNER
+        sync: false
+      - key: AWS_REGION
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
 databases:
   - name: proofdeck-data
     plan: 0.1c-256mb
     postgresMajorVersion: "16"
+    diskSizeGB: 5
     ipAllowList: []

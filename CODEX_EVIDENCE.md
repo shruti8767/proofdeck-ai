@@ -1,5 +1,25 @@
 # Codex build evidence
 
+## Eight competition lifecycle stages
+
+| Stage | Genuine evidence |
+|---|---|
+| 1. Repository inspection | The original workspace inventory and build brief are recorded under **Inspection and planning** below. The final review started from a clean `f3f431b` and inspected both saved image scans, the Dockerfiles, proxy, database settings and Blueprint. |
+| 2. Planning | Commit `8cc3b5b` established the implementation plan and contributor conventions before the feature commits. [Milestones](IMPLEMENTATION_PLAN.md) |
+| 3. Implementation | Commit `2f393ee` added ingestion, persisted evidence and PowerPoint export; `411c739` delivered the editor and browser workflows. [Architecture](ARCHITECTURE.md) |
+| 4. Test generation | `d0c8e9e` added regressions for geographic scope, missing qualifiers, precision and dirty navigation. `f3f431b` added the synchronized export race and malformed-provider cases. [Backend tests](backend/tests/) · [Browser tests](frontend/tests/) |
+| 5. Debugging | The mobile layout overflow was measured and corrected. The export race was isolated by pausing between evidence and slide reads. In this release the backup image was narrowed after its first security scan, then the upload and restore were repeated. |
+| 6. Code and security review | `934f04a` hardened evidence comparisons. The current review checked the stable package status and runtime context for all 13 Debian advisory IDs. [Package findings](ENGINEERING_REVIEW.md) |
+| 7. Documentation | `5c90683` supplied the guides and runnable local evaluation. The final handoff adds costs, scoped database and S3 credentials, retention, recovery and an eight-step public judge walkthrough. [Operator guide](DEPLOYMENT.md) · [Judge guide](README.md) |
+| 8. Final review and release rehearsal | `f3f431b` passed local release acceptance. The final candidate passed 73 backend tests and five browser workflows. Its browser download opened in PowerPoint, and a backup from the final runner restored successfully from the emulator. Public deployment, remote GitHub Actions, real S3 and independent judging at a public URL remain pending. |
+
+## Final release rehearsal · 2 December 2026
+
+- A fresh `docker compose --profile test build --pull --no-cache api web tests` used the stable runtimes. The backend suite passed **73 in 8.58 s** with one Starlette test-client deprecation warning. Frontend lint, route/type generation, TypeScript and production build succeeded. Chrome passed **5 in 13.9 s** through port 3187 of an isolated Compose project.
+- The Playwright desktop case retained its actual download in the per-test output directory. ZIP CRC checks and python-pptx reopening passed. Microsoft PowerPoint 15.0 opened the same file read-only, showing eight slides and one native chart.
+- Trivy 0.77.0 refreshed its database and scanned the local images. Final findings were **API 53 High / 0 Critical**, **web 50 / 0**, **backup 0 / 0**. No final High/Critical row listed a fixed version. The vendor status and limits of the reachability checks are in the engineering review.
+- The final client-only job used PostgreSQL client 16.16 and database-scoped SELECT privileges. It uploaded a 33,110-byte synthetic archive to Moto and failed on a missing destination. Download checksum, archive catalog and a transactional restore passed. Matching source/recovery fingerprints covered 1 Alembic row, 6 users, 5 documents, 31 segments, 5 presentations, 40 slides, 60 claims, 60 verification results and 1 export job. The emulator shared the Docker host. This run provides no evidence of a real off-host backup or unattended cloud schedule.
+
 ## Competition release acceptance · 2 December 2026
 
 | Check | Recorded result |

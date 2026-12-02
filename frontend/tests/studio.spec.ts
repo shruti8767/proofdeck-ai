@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("sample report to edited deck, evidence, export and dashboard", async ({
-  page,
-}) => {
+test("sample report to edited deck, evidence, export and dashboard", async ({ page }, testInfo) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Try the demo" }).click();
   await expect(
@@ -35,7 +33,10 @@ test("sample report to edited deck, evidence, export and dashboard", async ({
   await expect(page.locator("blockquote")).toContainText("46%");
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export PPTX" }).click();
-  expect((await downloading).suggestedFilename()).toMatch(/\.pptx$/);
+  const file = await downloading;
+  expect(file.suggestedFilename()).toMatch(/\.pptx$/);
+  await file.saveAs(testInfo.outputPath("judge-export.pptx"));
+  expect(await file.failure()).toBeNull();
   await page.getByRole("button", { name: "Details", exact: true }).click();
   await expect(
     page.getByRole("link", { name: "Original document" }),

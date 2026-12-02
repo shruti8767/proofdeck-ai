@@ -1,0 +1,14 @@
+{
+  "Rules": [{
+    "ID": "expire-proofdeck-daily-dumps",
+    "Status": "Enabled",
+    "Filter": {"Prefix": "proofdeck/daily/"},
+    "Expiration": {"Days": 30},
+    "NoncurrentVersionExpiration": {"NoncurrentDays": 1}
+  }, {
+    "ID": "remove-expired-proofdeck-markers",
+    "Status": "Enabled",
+    "Filter": {"Prefix": "proofdeck/daily/"},
+    "Expiration": {"ExpiredObjectDeleteMarker": true}
+  }]
+}

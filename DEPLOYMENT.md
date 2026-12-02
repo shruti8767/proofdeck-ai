@@ -80,6 +80,57 @@ docker compose cp db:/tmp/judging.dump "$env:BACKUP_FILE"
 - [ ] Point a recovery API at the restored database. Apply the release migrations and run `alembic current` and `alembic check`. Verify original download hashes, slide order and revision, claim text/excerpts/segment references, and a freshly exported PPTX with its native chart. Check access using a second workspace. Keep the original database available until cutover is accepted.
 - [ ] For cutover, pause writes, account for changes since the dump, update the API connection secret, restart the API and verify the frontend health and workspace on the original HTTPS origin. Retain the previous database and release image for rollback. Restoring a database cannot recreate an anonymous browser cookie lost by a judge. Paid Render Postgres also supports managed recovery. Confirm the actual recovery window and perform a rehearsal on the selected plan. [Render recovery and backups](https://render.com/docs/postgresql-backups)
 
+### Scheduled off-host backup
+
+The Blueprint prepares one daily cron job at **02:15 UTC**. It uses a separate image with the PostgreSQL 16 client. It dumps to a mode-restricted temporary directory, reads the archive catalog, computes SHA-256, and requires S3 to confirm that checksum on upload. It removes the temporary archive on exit. Failed dumps and uploads exit nonzero. The single PUT supports a dump up to 5,000,000,000 bytes and needs at least the dump size in temporary space. Review disk headroom as the database grows.
+
+**Destination and retention.** The owner supplies a dedicated private AWS S3 Standard bucket in a separate account or failure domain. Keys use `proofdeck/daily/<UTC timestamp>-<UUID>.dump` and SSE-S3 encryption. The proposed recovery point is the last successful daily backup, nominally within 24 hours. Keep daily objects for 30 days. The lifecycle rule expires noncurrent versions after one additional day and cleans up expired delete markers. S3 expiration is asynchronous. Restrict deletion and retention-policy changes to administrators. Set an alert for failed runs and for the newest verified dump becoming older than 26 hours. Managed PostgreSQL recovery is a separate layer. [S3 lifecycle](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html)
+
+**Owner setup after approval**
+
+1. Create a new dedicated bucket in the chosen AWS account. Set `BACKUP_BUCKET`, `BACKUP_BUCKET_OWNER` (12-digit account ID) and `AWS_REGION` in your administrative shell. Enable Block Public Access, enforce bucket-owner ownership and HTTPS-only access, and enable versioning. Apply the following lifecycle configuration **only to the dedicated bucket**. The command replaces its current lifecycle configuration.
+
+```sh
+aws s3api put-public-access-block --bucket "$BACKUP_BUCKET" --expected-bucket-owner "$BACKUP_BUCKET_OWNER" --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-versioning --bucket "$BACKUP_BUCKET" --expected-bucket-owner "$BACKUP_BUCKET_OWNER" --versioning-configuration Status=Enabled
+aws s3api put-bucket-lifecycle-configuration --bucket "$BACKUP_BUCKET" --expected-bucket-owner "$BACKUP_BUCKET_OWNER" --lifecycle-configuration file://ops/backup/lifecycle.json
+aws s3api get-bucket-lifecycle-configuration --bucket "$BACKUP_BUCKET" --expected-bucket-owner "$BACKUP_BUCKET_OWNER"
+```
+
+2. Give the cron identity only `s3:PutObject` on `arn:aws:s3:::<bucket>/proofdeck/daily/*`. Use a separate recovery identity with `s3:GetObject` and prefix-limited `s3:ListBucket`. Restrict lifecycle administration to the bucket owner. The cron job requires `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `BACKUP_BUCKET`, and `BACKUP_BUCKET_OWNER`. Put credentials only in the cron service's secret settings. Leave AWS endpoint overrides unset on the host.
+3. Review the release commit and security decision, then publish the approved revision to the owner's repository. In Render choose **New → Blueprint**, select the release branch and root `render.yaml`, review the paid resources and supply the cron secrets. Keep all Render resources in the same private region. The database provisions 5 GB. Only the web service gets a public route.
+4. Once PostgreSQL exists, connect with psql as the application table owner. Create the backup login, set its password interactively, and use that same secret as the cron job's `PGPASSWORD`. Replace `<database>` with the provisioned name. Run the default-privilege grants as the role that will create future application tables.
+
+```sql
+CREATE ROLE proofdeck_backup LOGIN;
+\password proofdeck_backup
+GRANT CONNECT ON DATABASE "<database>" TO proofdeck_backup;
+GRANT USAGE ON SCHEMA public TO proofdeck_backup;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO proofdeck_backup;
+GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO proofdeck_backup;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO proofdeck_backup;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON SEQUENCES TO proofdeck_backup;
+```
+
+5. Render supplies the cron's private `PGHOST` and `PGDATABASE` from the database reference. `PGUSER=proofdeck_backup`; the client uses port 5432. Confirm the API migration reached `0002`, public health is green and the public cookie is Secure. Run the cron manually with synthetic data first. Record the successful key, expected SHA-256 and job time. Confirm a **scheduled** run, alert delivery and bucket retention settings separately.
+6. With the recovery identity, set `KEY` to a successfully logged key and `BACKUP_FILE` to a protected local path. Download and compare its checksum with the successful-job log. Stop on a mismatch. Then restore to a new empty database using the commands above.
+
+```sh
+set -eu
+umask 077
+remote=$(aws s3api get-object --bucket "$BACKUP_BUCKET" --expected-bucket-owner "$BACKUP_BUCKET_OWNER" --key "$KEY" --checksum-mode ENABLED "$BACKUP_FILE" --query ChecksumSHA256 --output text)
+local_digest=$(openssl dgst -sha256 -binary "$BACKUP_FILE" | openssl base64 -A)
+test "$remote" = "$local_digest"
+test "$local_digest" = "$EXPECTED_SHA256_BASE64"
+pg_restore --list "$BACKUP_FILE"
+```
+
+7. Before switching traffic, verify original hashes, normalized table content, schema revision, persisted workspace ownership, claim evidence, slide order and a new PPTX export. Record elapsed restore time, operator, dump age and tested destination. Run the eight-step judge walkthrough at the real URL and retain the previous database during cutover. Real S3 delivery, lifecycle expiry, scheduled execution, off-host restore and public HTTPS judging are pending owner acceptance.
+
+### Estimated monthly cost in USD
+
+Assuming a Hobby workspace, one instance per service and the configured 5 GB database, the frontend is $7, the private API $7, PostgreSQL compute $6 and database storage $1.50 ($0.30/GB). A short daily cron has a $1 monthly minimum. **Estimated Render baseline is $22.50/month**. Cron usage above the minimum, bandwidth, build overages, optional workspace charges and taxes can raise the bill. S3 storage and requests are additional. For example, 30 dumps averaging 100 MB use about 3 GB, or roughly $0.07/month at $0.023/GB in US East before requests, transfer and version overhead. No provider-key spend is included. Confirm the provider quotes before provisioning. [Render pricing](https://render.com/pricing) · [Cron billing](https://render.com/docs/cronjobs) · [S3 pricing](https://aws.amazon.com/s3/pricing/)
+
 ## 7. Public judge acceptance
 
 - [ ] Rescan the chosen release images and review the residual Debian advisories with the release owner. For a local repeat, save an image with `docker image save -o candidate.tar IMAGE` and run `trivy image --input candidate.tar --scanners vuln --severity HIGH,CRITICAL`. The dated engineering review records the findings in the locally tested images.

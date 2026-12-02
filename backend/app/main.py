@@ -59,7 +59,7 @@ SAMPLE_DIR = Path(__file__).resolve().parents[2] / "sample_data"
 db_dep = Depends(session_db)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","),
+    allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "").split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type", "X-ProofDeck"],

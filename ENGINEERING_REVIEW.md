@@ -1,5 +1,39 @@
 # ProofDeck AI final engineering review
 
+## Final public release readiness · 2 December 2026
+
+**Functional acceptance passed locally. Public launch awaits owner approval.** Both application images still contain 13 distinct high-severity Debian advisory IDs. No Critical findings or stable-suite fixes were reported for these images. Public TLS, Render ingress, scheduled S3 backups and off-host recovery must be accepted in the owner's environment. [Operator checklist](DEPLOYMENT.md)
+
+### Container advisories and reachability
+
+The review used the Debian tracker for each ID, fresh stable apt indexes, source inspection and snapshots of the running services' memory maps. Compose ran both applications as UID 10001, with zero effective Linux capabilities, no controlling terminal and `NoNewPrivs=1`. These observations describe the exercised workflows. They do not establish whole-program unreachability or the hosted service's sandbox settings.
+
+| Debian source and installed version | Affected binary packages from the scan | Runtime assessment |
+|---|---|---|
+| ncurses `6.5+20250216-2` | `libncursesw6`, `libtinfo6`, `ncurses-base`, `ncurses-bin` | HTTP serving and document processing have no terminal UI or terminfo import. Neither process snapshot showed these libraries. Interactive maintenance tools have a different exposure. [CVE-2025-69720](https://security-tracker.debian.org/tracker/CVE-2025-69720) |
+| OpenSSL `3.5.9-1~deb13u1` | `libssl3t64`, `openssl-provider-legacy`; the API also ships the `openssl` package | The API loaded system libssl/libcrypto and separately bundled psycopg crypto libraries. The two advisories concern QUIC. The tested path used HTTP over TCP and PostgreSQL. No application QUIC listener or client was identified. Public TLS termination still needs host verification. [CVE-2026-107494](https://security-tracker.debian.org/tracker/CVE-2026-107494) · [CVE-2026-124709](https://security-tracker.debian.org/tracker/CVE-2026-124709) |
+| SQLite `3.46.1-7+deb13u2` | `libsqlite3-0` | The release used PostgreSQL. SQLite was absent from both sampled process maps. The application accepts PDF, DOCX and TXT and has no route to import a SQLite database or apply session changesets. Native SQLite development is a separate configuration. [FTS5 advisory](https://security-tracker.debian.org/tracker/CVE-2026-119373) · [FTS5 index advisory](https://security-tracker.debian.org/tracker/CVE-2026-119374) · [Session advisory](https://security-tracker.debian.org/tracker/CVE-2026-119379) |
+| systemd `257.13-1~deb13u1` | `libsystemd0`, `libudev1` | The affected home-management service was absent in both images. PID 1 was Uvicorn or Next.js. The application has no home-record management workflow. [CVE-2026-16742](https://security-tracker.debian.org/tracker/CVE-2026-16742) |
+| acl `2.3.2-2` | `libacl1` | No application ACL-changing operation was found, and libacl was absent from both PID 1 samples. Privileged filesystem administration and host mounts fall outside this check. [CVE-2026-54369](https://security-tracker.debian.org/tracker/CVE-2026-54369) |
+| util-linux `2.41.5-0+deb13u1` | `bsdutils`, `libblkid1`, `liblastlog2-2`, `libmount1`, `libsmartcols1`, `libuuid1`, `login`, `mount`, `util-linux` | The API loaded libuuid. The cited paths concern mount helpers, mount processing and namespace/cgroup management. No request path invokes these operations. The Compose app containers lack effective capabilities; confirm equivalent restrictions at the host. [Mount helpers](https://security-tracker.debian.org/tracker/CVE-2026-76642) · [Namespace handling](https://security-tracker.debian.org/tracker/CVE-2026-78408) · [Mount path handling](https://security-tracker.debian.org/tracker/CVE-2026-78409) · [Bind mounts](https://security-tracker.debian.org/tracker/CVE-2026-78410) |
+| perl `5.40.1-6+deb13u1` | `perl-base` | Perl's affected Archive::Tar module could not be loaded in either image. The supported document and PPTX workflows do not invoke Perl TAR handling. [CVE-2026-9538](https://security-tracker.debian.org/tracker/CVE-2026-9538) |
+
+The tracker listed trixie as vulnerable for all 13 IDs. Apt reported no pending upgrades in either freshly rebuilt image. The API now explicitly tracks Python 3.12 on trixie. The Node build retains Node 22 and the standalone Debian runtime. Importing unstable-suite packages would introduce a different compatibility and support baseline. Recheck the stable suite and rescan on the day of publication.
+
+| Rebuilt image | Local image ID prefix | Trivy High / Critical | Fix-listed rows |
+|---|---|---:|---:|
+| API | `81d1081e7ca3` | 53 / 0 | 0 |
+| Frontend | `b50b53702d7e` | 50 / 0 | 0 |
+| Scheduled backup | `1010b574339a` | 0 / 0 | 0 |
+
+Counts are package/advisory pairs. The app images share the same 13 IDs. The first backup candidate inherited a server privilege helper and an older XML library and had 32 High and one Critical finding. The final Alpine 3.24 runner installs the PostgreSQL 16 client from its stable repository, AWS CLI and OpenSSL. It passed a fresh upload and restore after that change. The scans covered High and Critical severities; they do not cover the managed database or Render infrastructure.
+
+### Deployment and recovery verification
+
+- Compose configuration and the current Render JSON schema passed. The API and database had no published host ports. All three Compose services were healthy. The production database driver was PostgreSQL and Alembic reported `0002 (head)` with no drift. Same-origin browsers used the private API proxy; CORS now defaults to an empty allowlist. The loopback health, HttpOnly/Secure/SameSite=Lax flags and lack of a cross-origin allowance were checked.
+- The backup job uploaded a synthetic custom-format dump to a local S3 emulator using database-scoped read grants. The retrieved SHA-256 matched, `pg_restore` succeeded in a new empty database, and whole-table row counts and content fingerprints matched for the migration table and all eight app tables. A nonexistent bucket failed the job. The configured 30-day lifecycle policy was accepted by the emulator. Calendar expiry, AWS IAM, real S3 delivery, monitoring and a scheduled run remain unverified.
+- A fresh Chrome run performed the judge workflow, and the exact downloaded PPTX opened in Microsoft PowerPoint 15.0 with eight slides and one editable chart. A separate reader verified the 99% edited claim, 46% source and native chart, and conflicting evidence in speaker notes. Public HTTPS judging remains pending.
+
 ## Competition release review · 2 December 2026
 
 **Decision.** The candidate passed local judging and recovery acceptance. Public release still needs security sign-off on the remaining Debian advisories, owner provisioning and an HTTPS rehearsal at the real judging URL. The earlier findings below refer to their dated snapshots. Use the current operator checklist for hosting, exact variables, migrations, backups and judging steps. [Deployment checklist](DEPLOYMENT.md)

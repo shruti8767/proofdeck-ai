@@ -15,14 +15,16 @@ docker compose up --build --detach --wait
 
 Open [ProofDeck Studio](http://localhost:3000) on the default port. If .env sets WEB_PORT, use the address printed by `docker compose port web 3000`. The web interface, document API and PostgreSQL database run in separate containers. Only the web interface binds a loopback port. Use `docker compose stop` to pause the app while preserving data. The [deployment guide](DEPLOYMENT.md) also covers running Python and Next.js directly.
 
-## Five-minute demo
+## Independent judge walkthrough
 
-1. Select **Try the demo** on the landing page to import the fictional renewable energy report.
-2. Choose **Modern Dark**, generate the outline and edit a heading.
-3. Generate the slides and select **Generation mix**. Inspect the native chart data and bullets.
-4. Change the wind claim from **46%** to **99%**, retaining its subject, units and year. Save changes.
-5. Open **Verification** and select **Conflicting**. Read the original 46% passage and its section reference.
-6. Export the PowerPoint and edit its text or chart in a compatible presentation editor. **Details** contains the original document, and **Dashboard** reopens the saved presentation.
+1. Open the owner-provided HTTPS application in a fresh browser profile. Until a public URL is issued, use the local Docker address above.
+2. Click **Try the demo**. No sign-in or API key is required.
+3. Confirm that the fictional **Renewable energy outlook** sample was imported and the settings identify the deterministic demo.
+4. Choose **Modern Dark** and eight slides. Generate the outline, change its third title to **Reporting scope**, and generate the slides.
+5. Open **Generation mix**. Edit the wind bullet to “Wind supplied 99% of total electricity in 2025.” Leave the chart data unchanged and click **Save changes**.
+6. Open **Verification**, run verification and filter to **Conflicting**. The edited 99% claim should cite the original 46% passage and its section.
+7. Click **Export PPTX** and save the downloaded file. Use **Details** to download the original if you want to compare it separately.
+8. Open the download in PowerPoint. Check eight slides, the renamed heading, the edited 99% bullet, the original 46% in the editable chart, and the conflicting claim and source excerpt in speaker notes. Return to **Dashboard** and reopen the deck to verify the edit persisted.
 
 The library also includes fictional business performance and edge computing reports. Private uploads use the same editor. For an image-only PDF, add a searchable text layer before upload.
 
